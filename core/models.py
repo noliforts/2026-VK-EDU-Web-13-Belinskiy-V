@@ -2,6 +2,7 @@ from django.contrib.auth.models import User
 from django.db import models
 from django.db.models.signals import post_save
 from django.dispatch import receiver
+from django.templatetags.static import static
 
 
 class Profile(models.Model):
@@ -13,8 +14,8 @@ class Profile(models.Model):
     )
     avatar = models.ImageField(
         upload_to='avatars/',
-        default='core/img/avatar.png',
         blank=True,
+        null=True,
         verbose_name='Аватар',
     )
     rank = models.CharField(
@@ -35,10 +36,10 @@ class Profile(models.Model):
     def name(self):
         return self.user.username
 
-
-# Для прозрачной совместимости с существующими шаблонами (author.name / author.rank)
-User.add_to_class('name', property(lambda u: u.username))
-User.add_to_class('rank', property(lambda u: u.profile.rank if hasattr(u, 'profile') else 'прохожий'))
+    def get_avatar(self):
+        if self.avatar:
+            return self.avatar.url
+        return static('core/img/avatar.png')
 
 
 @receiver(post_save, sender=User)
