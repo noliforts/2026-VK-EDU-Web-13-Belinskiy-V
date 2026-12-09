@@ -130,18 +130,22 @@ class Command(BaseCommand):
         self.stdout.write('Генерация ответов...')
         ans_batch_size = 10000
         created_answer_ids = []
+        answers_per_question = {}
         for start_idx in range(0, num_answers, ans_batch_size):
             chunk = min(ans_batch_size, num_answers - start_idx)
-            answers_chunk = [
-                Answer(
-                    question_id=random.choice(question_ids),
-                    author_id=random.choice(user_ids),
-                    text=random.choice(texts_pool),
-                    is_correct=(random.random() < 0.1),
-                    rating=random.randint(0, 30),
+            answers_chunk = []
+            for _ in range(chunk):
+                q_id = random.choice(question_ids)
+                answers_per_question[q_id] = answers_per_question.get(q_id, 0) + 1
+                answers_chunk.append(
+                    Answer(
+                        question_id=q_id,
+                        author_id=random.choice(user_ids),
+                        text=random.choice(texts_pool),
+                        is_correct=(random.random() < 0.1),
+                        rating=random.randint(0, 30),
+                    )
                 )
-                for _ in range(chunk)
-            ]
             created_answers = Answer.objects.bulk_create(answers_chunk, batch_size=5000)
             if created_answers and created_answers[0].id is not None:
                 created_answer_ids.extend([a.id for a in created_answers])
@@ -149,6 +153,12 @@ class Command(BaseCommand):
                 created_answer_ids.extend(
                     list(Answer.objects.order_by('-id')[:chunk].values_list('id', flat=True))
                 )
+
+        questions_to_update = [
+            Question(id=q_id, answers_count=cnt)
+            for q_id, cnt in answers_per_question.items()
+        ]
+        Question.objects.bulk_update(questions_to_update, ['answers_count'], batch_size=5000)
 
         answer_ids = list(Answer.objects.values_list('id', flat=True))
 

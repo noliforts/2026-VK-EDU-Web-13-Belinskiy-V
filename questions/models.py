@@ -1,11 +1,12 @@
 from django.contrib.auth.models import User
 from django.db import models
+from django.db.models.signals import post_delete, post_save
+from django.dispatch import receiver
 from django.urls import reverse
 
+from core.models import BaseModel
 
-class TagManager(models.Manager):
-    def popular(self):
-        return self.annotate(num_questions=models.Count('questions')).order_by('-num_questions')
+from .managers import QuestionManager, TagManager
 
 
 class Tag(models.Model):
@@ -21,39 +22,20 @@ class Tag(models.Model):
         return self.name
 
 
-class QuestionManager(models.Manager):
-    def get_base_queryset(self):
-        return (
-            super()
-            .get_queryset()
-            .select_related('author', 'author__profile')
-            .prefetch_related('tags')
-            .annotate(annotated_answers_count=models.Count('answers', distinct=True))
-        )
-
-    def new(self):
-        return self.get_base_queryset().order_by('-created_at')
-
-    def hot(self):
-        return self.get_base_queryset().order_by('-rating', '-created_at')
-
-    def by_tag(self, tag_name):
-        return self.get_base_queryset().filter(tags__name=tag_name).order_by('-created_at')
-
-
-class Question(models.Model):
+class Question(BaseModel):
     author = models.ForeignKey(
         User,
-        on_delete=models.CASCADE,
+        on_delete=models.SET_NULL,
+        null=True,
+        blank=True,
         related_name='questions',
         verbose_name='Автор',
     )
     title = models.CharField(max_length=255, verbose_name='Заголовок')
-    text = models.TextField(verbose_name='Текст вопроса')
+    text = models.TextField(max_length=5000, verbose_name='Текст вопроса')
     tags = models.ManyToManyField(Tag, related_name='questions', blank=True, verbose_name='Теги')
     rating = models.IntegerField(default=0, db_index=True, verbose_name='Рейтинг')
-    created_at = models.DateTimeField(auto_now_add=True, db_index=True, verbose_name='Дата создания')
-    updated_at = models.DateTimeField(auto_now=True, verbose_name='Дата обновления')
+    answers_count = models.PositiveIntegerField(default=0, verbose_name='Количество ответов')
 
     objects = QuestionManager()
 
@@ -73,17 +55,11 @@ class Question(models.Model):
         return self.created_at.strftime('%d-%b-%y %H:%M')
 
     @property
-    def answers_count(self):
-        if hasattr(self, 'annotated_answers_count'):
-            return self.annotated_answers_count
-        return self.answers.count()
-
-    @property
     def vote(self):
         return ''
 
 
-class Answer(models.Model):
+class Answer(BaseModel):
     question = models.ForeignKey(
         Question,
         on_delete=models.CASCADE,
@@ -92,14 +68,15 @@ class Answer(models.Model):
     )
     author = models.ForeignKey(
         User,
-        on_delete=models.CASCADE,
+        on_delete=models.SET_NULL,
+        null=True,
+        blank=True,
         related_name='answers',
         verbose_name='Автор',
     )
-    text = models.TextField(verbose_name='Текст ответа')
+    text = models.TextField(max_length=5000, verbose_name='Текст ответа')
     is_correct = models.BooleanField(default=False, verbose_name='Правильный ответ')
     rating = models.IntegerField(default=0, db_index=True, verbose_name='Рейтинг')
-    created_at = models.DateTimeField(auto_now_add=True, db_index=True, verbose_name='Дата создания')
 
     class Meta:
         verbose_name = 'Ответ'
@@ -107,7 +84,8 @@ class Answer(models.Model):
         ordering = ['-created_at']
 
     def __str__(self):
-        return f'Ответ к "{self.question.title[:30]}" от {self.author.username}'
+        author_name = self.author.username if self.author else 'u/deleted'
+        return f'Ответ к "{self.question.title[:30]}" от {author_name}'
 
     @property
     def date(self):
@@ -122,7 +100,7 @@ class Answer(models.Model):
         return ''
 
 
-class QuestionLike(models.Model):
+class QuestionLike(BaseModel):
     user = models.ForeignKey(
         User,
         on_delete=models.CASCADE,
@@ -136,7 +114,6 @@ class QuestionLike(models.Model):
         verbose_name='Вопрос',
     )
     value = models.SmallIntegerField(default=1, verbose_name='Значение (+1/-1)')
-    created_at = models.DateTimeField(auto_now_add=True, verbose_name='Дата оценки')
 
     class Meta:
         verbose_name = 'Оценка вопроса'
@@ -147,7 +124,7 @@ class QuestionLike(models.Model):
         return f'{self.user.username} -> вопрос #{self.question_id}: {self.value}'
 
 
-class AnswerLike(models.Model):
+class AnswerLike(BaseModel):
     user = models.ForeignKey(
         User,
         on_delete=models.CASCADE,
@@ -161,7 +138,6 @@ class AnswerLike(models.Model):
         verbose_name='Ответ',
     )
     value = models.SmallIntegerField(default=1, verbose_name='Значение (+1/-1)')
-    created_at = models.DateTimeField(auto_now_add=True, verbose_name='Дата оценки')
 
     class Meta:
         verbose_name = 'Оценка ответа'
@@ -170,3 +146,9 @@ class AnswerLike(models.Model):
 
     def __str__(self):
         return f'{self.user.username} -> ответ #{self.answer_id}: {self.value}'
+
+
+@receiver([post_save, post_delete], sender=Answer)
+def update_question_answers_count(sender, instance, **kwargs):
+    active_count = Answer.objects.filter(question_id=instance.question_id, is_active=True).count()
+    Question.objects.filter(pk=instance.question_id).update(answers_count=active_count)

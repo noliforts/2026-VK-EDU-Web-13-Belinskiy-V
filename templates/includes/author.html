@@ -1,5 +1,11 @@
 {% load static %}
+{% if author %}
 <img src="{% if author.profile %}{{ author.profile.get_avatar }}{% else %}{% static 'core/img/avatar.png' %}{% endif %}" alt="avatar">
 <div><b>{{ author.username }}</b></div>
 <div class="rank">{% if author.profile %}{{ author.profile.rank }}{% else %}прохожий{% endif %}</div>
+{% else %}
+<img src="{% static 'core/img/avatar.png' %}" alt="avatar">
+<div><b>u/deleted</b></div>
+<div class="rank">удалён</div>
+{% endif %}
 {% include 'includes/rating.html' %}

@@ -26,10 +26,14 @@ def tag(request, tag):
 
 def question(request, question_id):
     question_item = get_object_or_404(
-        Question.objects.select_related('author', 'author__profile'),
+        Question.objects.filter(is_active=True).select_related('author', 'author__profile'),
         pk=question_id,
     )
-    answers = question_item.answers.select_related('author', 'author__profile').order_by('-created_at')
+    answers = (
+        question_item.answers.filter(is_active=True)
+        .select_related('author', 'author__profile')
+        .order_by('-created_at')
+    )
     page = paginate(answers, request, per_page=5)
     return render(request, 'questions/question.html', {'question': question_item, 'page': page})
 
