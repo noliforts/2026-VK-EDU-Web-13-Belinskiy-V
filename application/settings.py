@@ -29,6 +29,7 @@ INSTALLED_APPS = [
     'django.contrib.sessions',
     'django.contrib.messages',
     'django.contrib.staticfiles',
+    'django.contrib.postgres',
     'core',
     'questions',
 ]
@@ -103,7 +104,6 @@ AUTH_PASSWORD_VALIDATORS = [
 ]
 
 
-# Локализация на русский язык
 LANGUAGE_CODE = 'ru'
 
 TIME_ZONE = 'Europe/Moscow'
@@ -120,7 +120,6 @@ MEDIA_URL = '/media/'
 MEDIA_ROOT = BASE_DIR / 'media'
 
 
-# Подключение django-debug-toolbar только при DEBUG=True
 if DEBUG:
     INSTALLED_APPS.append('debug_toolbar')
     MIDDLEWARE.insert(0, 'debug_toolbar.middleware.DebugToolbarMiddleware')
@@ -132,8 +131,48 @@ if DEBUG:
 
 LOGIN_URL = 'login'
 
-MAILERS = {
+# Redis: разные базы для кеша (0), брокера (1) и расписания beat/результатов (2)
+REDIS_HOST = os.environ.get('REDIS_HOST', 'localhost')
+REDIS_PORT = os.environ.get('REDIS_PORT', '6379')
+REDIS_CACHE_DB = os.environ.get('REDIS_CACHE_DB', '0')
+REDIS_BROKER_DB = os.environ.get('REDIS_BROKER_DB', '1')
+REDIS_BEAT_DB = os.environ.get('REDIS_BEAT_DB', '2')
+
+CACHES = {
     'default': {
-        'BACKEND': 'django.core.mail.backends.console.EmailBackend',
+        'BACKEND': 'django_redis.cache.RedisCache',
+        'LOCATION': f'redis://{REDIS_HOST}:{REDIS_PORT}/{REDIS_CACHE_DB}',
+        'OPTIONS': {'CLIENT_CLASS': 'django_redis.client.DefaultClient'},
+        'TIMEOUT': 60 * 10,
+    }
+}
+
+CELERY_BROKER_URL = f'redis://{REDIS_HOST}:{REDIS_PORT}/{REDIS_BROKER_DB}'
+CELERY_RESULT_BACKEND = f'redis://{REDIS_HOST}:{REDIS_PORT}/{REDIS_BEAT_DB}'
+CELERY_BEAT_SCHEDULER = 'redbeat.RedBeatScheduler'
+CELERY_REDBEAT_REDIS_URL = f'redis://{REDIS_HOST}:{REDIS_PORT}/{REDIS_BEAT_DB}'
+
+CELERY_BEAT_SCHEDULE = {
+    'update-popular-tags': {
+        'task': 'questions.tasks.update_popular_tags_cache',
+        'schedule': 60 * 5,
+    },
+    'update-best-members': {
+        'task': 'questions.tasks.update_best_members_cache',
+        'schedule': 60 * 5,
     },
 }
+
+# Centrifugo
+CENTRIFUGO_API_URL = os.environ.get('CENTRIFUGO_API_URL', 'http://localhost:8010/api')
+CENTRIFUGO_WS_URL = os.environ.get('CENTRIFUGO_WS_URL', 'ws://localhost:8010/connection/websocket')
+CENTRIFUGO_API_KEY = os.environ.get('CENTRIFUGO_API_KEY', '')
+CENTRIFUGO_TOKEN_HMAC_SECRET_KEY = os.environ.get('CENTRIFUGO_TOKEN_HMAC_SECRET_KEY', '')
+CENTRIFUGO_NAMESPACE = os.environ.get('CENTRIFUGO_NAMESPACE', 'questions')
+
+# SMTP (MailDev)
+EMAIL_BACKEND = os.environ.get('EMAIL_BACKEND', 'django.core.mail.backends.smtp.EmailBackend')
+EMAIL_HOST = os.environ.get('EMAIL_HOST', 'localhost')
+EMAIL_PORT = int(os.environ.get('EMAIL_PORT', '1025'))
+EMAIL_USE_TLS = os.environ.get('EMAIL_USE_TLS', 'False') == 'True'
+DEFAULT_FROM_EMAIL = os.environ.get('DEFAULT_FROM_EMAIL', 'noreply@qurilka.local')
