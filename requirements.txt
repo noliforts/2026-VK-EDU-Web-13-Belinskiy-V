@@ -13,3 +13,4 @@ django-redis>=5.4.0
 celery-redbeat>=2.2.0
 requests>=2.31.0
 PyJWT>=2.8.0
+gunicorn>=22.0.0
