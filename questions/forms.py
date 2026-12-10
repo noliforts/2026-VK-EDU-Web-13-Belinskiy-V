@@ -65,3 +65,20 @@ class AnswerForm(forms.ModelForm):
         if commit:
             answer.save()
         return answer
+
+
+class VoteForm(forms.Form):
+    VOTE_CHOICES = (
+        ('like', 'like'),
+        ('dislike', 'dislike'),
+        ('up', 'up'),
+        ('down', 'down'),
+    )
+    type = forms.ChoiceField(choices=VOTE_CHOICES)
+
+    def get_value(self):
+        return 1 if self.cleaned_data['type'] in ('like', 'up') else -1
+
+
+class CorrectAnswerForm(forms.Form):
+    answer_id = forms.IntegerField(min_value=1)

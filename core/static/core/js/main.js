@@ -13,6 +13,18 @@ function getCookie(name) {
     return cookieValue;
 }
 
+async function parseErrorMessage(response, fallbackMessage) {
+    const contentType = response.headers.get('content-type') || '';
+    if (contentType.includes('application/json')) {
+        const data = await response.json();
+        return data.error || fallbackMessage;
+    }
+    if (response.status === 403) return 'Доступ запрещён (или устарел CSRF-токен). Обновите страницу.';
+    if (response.status === 404) return 'Объект не найден.';
+    if (response.status >= 500) return 'Ошибка сервера. Попробуйте позже.';
+    return `${fallbackMessage} (HTTP ${response.status})`;
+}
+
 document.addEventListener('DOMContentLoaded', () => {
     const csrftoken = getCookie('csrftoken');
 
@@ -27,8 +39,8 @@ document.addEventListener('DOMContentLoaded', () => {
             const itemId = ratingContainer.dataset.id;
             const voteType = btn.dataset.vote;
 
-            const url = target === 'question' 
-                ? `/question/${itemId}/vote/` 
+            const url = target === 'question'
+                ? `/question/${itemId}/vote/`
                 : `/answer/${itemId}/vote/`;
 
             try {
@@ -48,13 +60,17 @@ document.addEventListener('DOMContentLoaded', () => {
                     return;
                 }
 
+                if (!response.ok) {
+                    alert(await parseErrorMessage(response, 'Ошибка при сохранении оценки.'));
+                    return;
+                }
+
                 const data = await response.json();
-                if (response.ok && data.status === 'ok') {
+                if (data.status === 'ok') {
                     const valSpan = ratingContainer.querySelector('.rating-value');
                     if (valSpan) {
                         valSpan.textContent = data.new_rating;
                     }
-                    // Переключаем активный класс
                     const wasActive = btn.classList.contains('active');
                     ratingContainer.querySelectorAll('.vote-btn').forEach(b => b.classList.remove('active'));
                     if (!wasActive) {
@@ -95,14 +111,19 @@ document.addEventListener('DOMContentLoaded', () => {
                     return;
                 }
                 if (response.status === 403) {
-                    alert('Только автор вопроса может выбирать верный ответ!');
+                    alert(await parseErrorMessage(response, 'Только автор вопроса может выбирать верный ответ!'));
+                    checkbox.checked = !checkbox.checked;
+                    return;
+                }
+
+                if (!response.ok) {
+                    alert(await parseErrorMessage(response, 'Ошибка при изменении статуса ответа.'));
                     checkbox.checked = !checkbox.checked;
                     return;
                 }
 
                 const data = await response.json();
-                if (response.ok && data.status === 'ok') {
-                    // Снимаем выбор со всех остальных ответов
+                if (data.status === 'ok') {
                     document.querySelectorAll('.correct-answer-checkbox').forEach((cb) => {
                         if (cb !== checkbox) cb.checked = false;
                     });

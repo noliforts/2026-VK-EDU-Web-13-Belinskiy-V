@@ -1,4 +1,5 @@
 from django.contrib.auth.decorators import login_required
+from django.contrib.auth.views import redirect_to_login
 from django.db import models
 from django.http import JsonResponse
 from django.shortcuts import get_object_or_404, redirect, render
@@ -6,7 +7,7 @@ from django.views.decorators.http import require_POST
 
 from core.utils import paginate
 
-from .forms import AnswerForm, QuestionForm
+from .forms import AnswerForm, CorrectAnswerForm, QuestionForm, VoteForm
 from .models import Answer, AnswerLike, Question, QuestionLike, Tag
 
 
@@ -37,7 +38,7 @@ def question(request, question_id):
 
     if request.method == 'POST':
         if not request.user.is_authenticated:
-            return redirect(f'/login/?next=/question/{question_id}/')
+            return redirect_to_login(request.get_full_path())
         answer_form = AnswerForm(request.POST)
         if answer_form.is_valid():
             ans = answer_form.save(question=question_item, author=request.user)
@@ -76,64 +77,40 @@ def ask(request):
 
 # --- AJAX эндпоинты ---
 
-@require_POST
-def vote_question(request, question_id):
+def _handle_vote(request, target_model, like_model, filter_field, object_id):
     if not request.user.is_authenticated:
         return JsonResponse({'error': 'Необходима авторизация'}, status=401)
 
-    question_item = get_object_or_404(Question, pk=question_id, is_active=True)
-    vote_type = request.POST.get('type')
-    if vote_type not in ['like', 'dislike', 'up', 'down']:
+    item = get_object_or_404(target_model, pk=object_id, is_active=True)
+    form = VoteForm(request.POST)
+    if not form.is_valid():
         return JsonResponse({'error': 'Неверный тип голоса'}, status=400)
 
-    val = 1 if vote_type in ['like', 'up'] else -1
-    like, created = QuestionLike.objects.get_or_create(
+    val = form.get_value()
+    like, created = like_model.objects.get_or_create(
         user=request.user,
-        question=question_item,
+        **{filter_field: item},
         defaults={'value': val},
     )
     if not created:
-        if like.value == val:
-            like.delete()
-        else:
-            like.value = val
-            like.save()
+        like.value = 0 if like.value == val else val
+        like.save(update_fields=['value'])
 
-    total = QuestionLike.objects.filter(question=question_item).aggregate(s=models.Sum('value'))['s'] or 0
-    question_item.rating = total
-    question_item.save(update_fields=['rating'])
+    total = like_model.objects.filter(**{filter_field: item}).aggregate(s=models.Sum('value'))['s'] or 0
+    item.rating = total
+    item.save(update_fields=['rating'])
 
-    return JsonResponse({'status': 'ok', 'new_rating': question_item.rating})
+    return JsonResponse({'status': 'ok', 'new_rating': item.rating})
+
+
+@require_POST
+def vote_question(request, question_id):
+    return _handle_vote(request, Question, QuestionLike, 'question', question_id)
 
 
 @require_POST
 def vote_answer(request, answer_id):
-    if not request.user.is_authenticated:
-        return JsonResponse({'error': 'Необходима авторизация'}, status=401)
-
-    answer_item = get_object_or_404(Answer, pk=answer_id, is_active=True)
-    vote_type = request.POST.get('type')
-    if vote_type not in ['like', 'dislike', 'up', 'down']:
-        return JsonResponse({'error': 'Неверный тип голоса'}, status=400)
-
-    val = 1 if vote_type in ['like', 'up'] else -1
-    like, created = AnswerLike.objects.get_or_create(
-        user=request.user,
-        answer=answer_item,
-        defaults={'value': val},
-    )
-    if not created:
-        if like.value == val:
-            like.delete()
-        else:
-            like.value = val
-            like.save()
-
-    total = AnswerLike.objects.filter(answer=answer_item).aggregate(s=models.Sum('value'))['s'] or 0
-    answer_item.rating = total
-    answer_item.save(update_fields=['rating'])
-
-    return JsonResponse({'status': 'ok', 'new_rating': answer_item.rating})
+    return _handle_vote(request, Answer, AnswerLike, 'answer', answer_id)
 
 
 @require_POST
@@ -145,8 +122,16 @@ def mark_correct_answer(request, question_id):
     if request.user != question_item.author:
         return JsonResponse({'error': 'Только автор вопроса может выбирать правильный ответ'}, status=403)
 
-    answer_id = request.POST.get('answer_id')
-    answer_item = get_object_or_404(Answer, pk=answer_id, question=question_item, is_active=True)
+    form = CorrectAnswerForm(request.POST)
+    if not form.is_valid():
+        return JsonResponse({'error': 'Некорректный ID ответа'}, status=400)
+
+    answer_item = get_object_or_404(
+        Answer,
+        pk=form.cleaned_data['answer_id'],
+        question=question_item,
+        is_active=True,
+    )
 
     if answer_item.is_correct:
         answer_item.is_correct = False
