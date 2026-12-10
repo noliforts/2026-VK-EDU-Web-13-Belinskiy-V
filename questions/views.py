@@ -92,13 +92,17 @@ def _handle_vote(request, target_model, like_model, filter_field, object_id):
         **{filter_field: item},
         defaults={'value': val},
     )
-    if not created:
-        like.value = 0 if like.value == val else val
+    if created:
+        delta = val
+    else:
+        old_val = like.value
+        new_val = 0 if old_val == val else val
+        delta = new_val - old_val
+        like.value = new_val
         like.save(update_fields=['value'])
 
-    total = like_model.objects.filter(**{filter_field: item}).aggregate(s=models.Sum('value'))['s'] or 0
-    item.rating = total
-    item.save(update_fields=['rating'])
+    target_model.objects.filter(pk=item.pk).update(rating=models.F('rating') + delta)
+    item.refresh_from_db(fields=['rating'])
 
     return JsonResponse({'status': 'ok', 'new_rating': item.rating})
 
