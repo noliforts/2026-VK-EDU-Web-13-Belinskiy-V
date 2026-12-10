@@ -2,7 +2,9 @@ import random
 
 from django.contrib.auth.hashers import make_password
 from django.contrib.auth.models import User
+from django.contrib.postgres.search import SearchVector
 from django.core.management.base import BaseCommand
+from django.db import connection
 from faker import Faker
 
 from core.models import Profile
@@ -109,6 +111,14 @@ class Command(BaseCommand):
                 created_question_ids.extend(
                     list(Question.objects.order_by('-id')[:chunk].values_list('id', flat=True))
                 )
+
+        if connection.vendor == 'postgresql' and created_question_ids:
+            Question.objects.filter(id__in=created_question_ids).update(
+                search_vector=(
+                    SearchVector('title', weight='A', config='russian')
+                    + SearchVector('text', weight='B', config='russian')
+                )
+            )
 
         # Привязка тегов к вопросам через промежуточную таблицу (M2M bulk insert)
         self.stdout.write('Привязка тегов к вопросам...')

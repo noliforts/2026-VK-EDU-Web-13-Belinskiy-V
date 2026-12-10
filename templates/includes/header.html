@@ -13,8 +13,11 @@
         <div class="slogan">Не вкурил? Спроси. Вкурил — объясни.</div>
     </div>
 
-    <form class="header-search" action="#">
-        <input type="search" class="input" placeholder="Поиск">
+    <form class="header-search" action="{% url 'search' %}" method="get">
+        <div class="search-box">
+            <input type="search" name="q" id="search-input" class="input" placeholder="Поиск" value="{{ query|default:'' }}" autocomplete="off">
+            <ul class="search-suggestions" id="search-suggestions" hidden></ul>
+        </div>
         <button type="submit" class="button">Найти</button>
     </form>
 

@@ -5,6 +5,8 @@ from . import views
 urlpatterns = [
     path('', views.index, name='index'),
     path('hot/', views.hot, name='hot'),
+    path('search/', views.search, name='search'),
+    path('api/search/', views.search_suggestions, name='search_suggestions'),
     path('tag/<str:tag>/', views.tag, name='tag'),
     path('question/<int:question_id>/', views.question, name='question'),
     path('ask/', views.ask, name='ask'),
