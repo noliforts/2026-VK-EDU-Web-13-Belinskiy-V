@@ -95,9 +95,11 @@ h2 a { font-size: 11px; }
 .question-body { flex: 1; min-width: 0; overflow-wrap: anywhere; } /* длинная строка без пробелов переносится */
 .preview { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 3; line-clamp: 3; overflow: hidden; } /* в списке показываем максимум 3 строки текста */
 .question-body h3 { font-size: 14px; margin: 0 0 4px; }
-.rating { margin-top: 4px; font-size: 10px; white-space: nowrap; }
+.rating { margin-top: 4px; font-size: 11px; white-space: nowrap; }
 /* отступы у лайка и дизлайка, чтобы легче попасть мышкой */
-.rating a { display: inline-block; padding: 4px 6px; font-size: 13px; text-decoration: none; font-weight: bold; }
+.rating a,
+.rating .vote-disabled { display: inline-block; padding: 4px 6px; font-size: 13px; text-decoration: none; font-weight: bold; }
+.rating .vote-disabled { color: #999; opacity: 0.65; cursor: not-allowed; }
 /* нажатый лайк или дизлайк */
 .rating a.active { color: var(--accent); }
 
