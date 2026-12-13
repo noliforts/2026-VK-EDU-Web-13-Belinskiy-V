@@ -1,3 +1,4 @@
+import html
 from pathlib import Path
 from urllib.parse import parse_qs
 
@@ -30,9 +31,9 @@ def app(environ, start_response):
 
     lines = [
         "<!DOCTYPE html><html lang='ru'><head><meta charset='utf-8'><title>WSGI</title></head><body>",
-        f"<h3>WSGI Info ({method})</h3>",
-        f"<p><b>GET:</b> {get_params}</p>",
-        f"<p><b>POST:</b> {post_params}</p>",
+        f"<h3>WSGI Info ({html.escape(method)})</h3>",
+        f"<p><b>GET:</b> {html.escape(repr(get_params))}</p>",
+        f"<p><b>POST:</b> {html.escape(repr(post_params))}</p>",
         "<!-- " + ("x" * 780) + " -->",
         "</body></html>",
     ]

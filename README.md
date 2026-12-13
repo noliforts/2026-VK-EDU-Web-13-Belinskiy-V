@@ -6,7 +6,7 @@
 
 ### Через Docker Compose (рекомендуется)
 
-Вся инфраструктура (`db`, `redis`, `centrifugo`, `maildev`, `web`, `celery`, `celerybeat`) поднимается одной командой:
+Вся инфраструктура (`nginx`, `web` на Gunicorn, `wsgi_test`, `db`, `redis`, `centrifugo`, `maildev`, `celery`, `celerybeat`) поднимается одной командой:
 
 ```bash
 cp .env.docker.example .env.docker
@@ -14,9 +14,12 @@ docker compose up --build
 ```
 
 После запуска:
-- сайт: `http://127.0.0.1:8000/` (админка — `http://127.0.0.1:8000/admin/`)
+- сайт (через Nginx, со статикой, медиа и `proxy_cache`): `http://localhost/` (админка — `http://localhost/admin/`, тестовый статический файл — `http://localhost/sample.html`)
+- голый Gunicorn (`web`, без раздачи статики): `http://127.0.0.1:8000/` (используется Nginx'ом как `upstream`)
+- учебный WSGI-скрипт (`wsgi_app.py`, GET/POST без Django): `http://localhost:8081/`
 - веб-почта MailDev (входящие уведомления): `http://127.0.0.1:1080/`
 - Centrifugo WebSocket: `ws://localhost:8010/connection/websocket`
+- результаты замеров `ab` (Nginx vs Gunicorn и `proxy_cache`): `BENCHMARK.md`
 
 Наполнение базы тестовыми данными и создание суперпользователя внутри контейнера:
 
