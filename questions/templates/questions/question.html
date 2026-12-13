@@ -1,15 +1,25 @@
 {% extends 'base.html' %}
+{% load static %}
 
 {% block title %}{{ question.title }} — Qurilka{% endblock %}
 
 {% block content %}
 {% include 'includes/question_card.html' with detail=True %}
 
+<div id="answers-list"
+     data-current-page="{{ page.number }}"
+     data-question-id="{{ question.id }}"
+     data-is-question-author="{% if user.is_authenticated and user.id == question.author_id %}true{% else %}false{% endif %}"
+     data-is-authenticated="{% if user.is_authenticated %}true{% else %}false{% endif %}"
+     data-ws-url="{{ centrifugo_ws_url }}"
+     data-ws-token="{{ centrifugo_token }}"
+     data-ws-channel="{{ centrifugo_channel }}">
 {% for answer in page %}
     {% include 'includes/answer_card.html' %}
 {% empty %}
-    <p>Пока нет ни одного ответа к этому вопросу.</p>
+    <p id="no-answers-msg">Пока нет ни одного ответа к этому вопросу.</p>
 {% endfor %}
+</div>
 
 {% include 'includes/paginator.html' with label='Страницы ответов:' %}
 
@@ -32,4 +42,6 @@
     <a href="{% url 'login' %}?next={% url 'question' question.id %}" class="button disabled" title="Войдите, чтобы ответить">Войти и ответить</a>
     {% endif %}
 </form>
+
+<script src="{% static 'core/js/centrifuge.min.js' %}"></script>
 {% endblock %}
