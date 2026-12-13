@@ -9,7 +9,7 @@
             {% if detail %}
             <h3>{{ question.title }}</h3>
             <p>{{ question.text }}</p>
-            ответов ({{ question.answers_count }})
+            ответов (<span id="question-answers-count">{{ question.answers_count }}</span>)
             {% else %}
             <h3><a href="{% url 'question' question.id %}">{{ question.title }}</a></h3>
             <p class="preview">{{ question.text }}</p>

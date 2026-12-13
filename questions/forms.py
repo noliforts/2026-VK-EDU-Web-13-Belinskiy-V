@@ -27,6 +27,8 @@ class QuestionForm(forms.ModelForm):
         tag_names = [t.strip().lower() for t in raw_tags.split(',') if t.strip()]
         if len(tag_names) > 5:
             raise ValidationError('Не больше 5 тегов.')
+        if any('/' in t for t in tag_names):
+            raise ValidationError('Тег не может содержать символ "/".')
         return tag_names
 
     def save(self, author=None, commit=True):
