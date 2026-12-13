@@ -1,68 +1,76 @@
 # Qurilka — форум вопросов и ответов
 
-Учебный проект VK Education (Web, ДЗ2): сайт вопросов и ответов в стиле старых форумов на Django. Views пока отдают данные-заглушки («рыбу»), базы данных для вопросов ещё нет.
+Учебный проект VK Education (Web): форум вопросов и ответов на Django с PostgreSQL, Redis/Celery, Centrifugo, MailDev и полнотекстовым поиском.
 
 ## Как запустить
 
-### Локально (venv)
+### Через Docker Compose (рекомендуется)
 
-Нужен Python 3.12+.
+Вся инфраструктура (`db`, `redis`, `centrifugo`, `maildev`, `web`, `celery`, `celerybeat`) поднимается одной командой:
+
+```bash
+cp .env.docker.example .env.docker
+docker compose up --build
+```
+
+После запуска:
+- сайт: `http://127.0.0.1:8000/` (админка — `http://127.0.0.1:8000/admin/`)
+- веб-почта MailDev (входящие уведомления): `http://127.0.0.1:1080/`
+- Centrifugo WebSocket: `ws://localhost:8010/connection/websocket`
+
+Наполнение базы тестовыми данными и создание суперпользователя внутри контейнера:
+
+```bash
+docker compose exec web python manage.py createsuperuser
+docker compose exec web python manage.py fill_db 100
+```
+
+### Локально (venv + инфраструктура в Docker)
+
+Нужен Python 3.12+. Для локальной отладки удобно поднять БД и сервисы в Docker, а Django/Celery запускать из `venv`:
 
 ```bash
 python3 -m venv venv
 source venv/bin/activate
 pip install -r requirements.txt
-cp .env.example .env            # настройки (SECRET_KEY, DEBUG, БД) лежат в .env, его нет в git
+cp .env.example .env.local
+docker compose up -d db redis centrifugo maildev
 python manage.py migrate
 python manage.py runserver
 ```
 
-### Через Docker Compose
+В соседних терминалах (при необходимости):
 
 ```bash
-cp .env.example .env
-docker compose up --build
+celery -A application worker -l info
+celery -A application beat -l info
 ```
-
-В обоих случаях сайт доступен по адресу http://127.0.0.1:8000/.
 
 ## Структура
 
 ```
-application/     настройки проекта (settings.py, urls.py)
-core/            вход, регистрация, профиль, правила, помощь
-questions/       списки вопросов, страница вопроса, создание вопроса
+application/     настройки проекта (settings.py, urls.py, celery.py)
+core/            авторизация, профиль, модели пользователей, кеш сайдбара
+questions/       вопросы, ответы, теги, лайки, формы, AJAX, Celery-таски, поиск
 templates/       общий base.html и подшаблоны (includes/)
 static/          сюда collectstatic собирает статику (в git не хранится)
 media/           загруженные пользователями файлы (в git не хранится)
 ```
 
-Шаблоны и статика приложений лежат в `core/templates/core/`, `core/static/core/`, `questions/templates/questions/`.
+## Основные маршруты
 
-## Страницы
-
-| URL | Имя маршрута | Страница |
+| URL | Имя маршрута | Назначение |
 |---|---|---|
 | `/` | `index` | новые вопросы |
-| `/hot/` | `hot` | горячие вопросы |
+| `/hot/` | `hot` | лучшие вопросы по рейтингу |
 | `/tag/<тег>/` | `tag` | вопросы по тегу |
-| `/question/<id>/` | `question` | вопрос со списком ответов |
+| `/search/?q=...` | `search` | полнотекстовый поиск |
+| `/api/search/?q=...` | `search_suggestions` | подсказки поиска (JSON) |
+| `/question/<id>/` | `question` | страница вопроса с ответами и real-time (Centrifugo) |
 | `/ask/` | `ask` | создание вопроса |
-| `/login/` | `login` | вход |
+| `/login/` | `login` | вход (`?next=`) |
+| `/logout/` | `logout` | выход |
 | `/signup/` | `signup` | регистрация |
-| `/profile/` | `profile` | настройки профиля |
+| `/profile/` | `profile` | настройки профиля и загрузка аватара |
 | `/rules/` | `rules` | правила |
 | `/help/` | `help` | помощь |
-
-## Пагинация
-
-Функция `paginate(objects_list, request, per_page=10)` лежит в `core/utils.py`. Шаблон пагинатора: `templates/includes/paginator.html`. Если параметр `?page=` не число или страница не существует, показывается первая страница.
-
-## Шапка: авторизованный и неавторизованный вид
-
-Шапка одна (`templates/includes/header.html`), её вид переключается проверкой `{% if user.is_authenticated %}`. Переменную `user` Django сама передаёт во все шаблоны. Чтобы увидеть авторизованный вид, нужно войти через `/admin/` (предварительно `python manage.py migrate` и `python manage.py createsuperuser`).
-
-| Вид | Когда показывается | Что в шапке |
-|---|---|---|
-| авторизованный | пользователь вошёл | поиск, кнопка «Задать вопрос», аватар, имя, «настройки», «выход» |
-| неавторизованный | пользователь не вошёл | поиск, «Вход», «Регистрация» (без кнопки «Задать вопрос») |

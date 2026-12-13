@@ -146,6 +146,8 @@ def send_new_answer_email_task(answer_id):
     )
     if not answer or not answer.question.author or not answer.question.author.email:
         return
+    if answer.author_id == answer.question.author_id:
+        return
 
     author_name = answer.author.username if answer.author else 'u/deleted'
     question_url = answer.question.get_absolute_url()
