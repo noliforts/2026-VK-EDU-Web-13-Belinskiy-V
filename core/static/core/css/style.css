@@ -50,7 +50,35 @@ header h1 { font-size: 28px; }
 .slogan { font-size: 10px; color: var(--bg); font-style: italic; }
 .header-search { display: flex; gap: 5px; flex: 1; }
 .header-search .button { display: flex; align-items: center; }
-.header-search .input { max-width: 250px; }
+.header-search .input { width: 100%; box-sizing: border-box; }
+.search-box { position: relative; width: 250px; max-width: 100%; }
+.search-suggestions {
+    position: absolute;
+    top: 100%;
+    left: 0;
+    right: 0;
+    margin: 2px 0 0;
+    padding: 0;
+    list-style: none;
+    background: #fff;
+    border: 1px solid var(--border);
+    box-shadow: 0 2px 6px rgba(0, 0, 0, 0.25);
+    z-index: 100;
+}
+.search-suggestions li a,
+.search-suggestions .search-empty {
+    display: block;
+    padding: 5px 8px;
+    color: var(--link);
+    text-decoration: none;
+    border-bottom: 1px solid #eee;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+}
+.search-suggestions .search-empty { color: #777; }
+.search-suggestions li:last-child a { border-bottom: none; }
+.search-suggestions li a:hover { background: var(--paper); }
 .header-user-information { display: flex; gap: 8px; align-items: center; }
 .header-user-avatar { width: 34px; height: 34px; }
 .header-profile-options a { font-size: 11px; margin-right: 5px; }
@@ -129,7 +157,7 @@ footer { text-align: center; padding: 10px; color: var(--brown); }
 @media (max-width: 700px) {
     header { flex-wrap: wrap; }
     .header-search { order: 3; flex: 1 1 100%; }
-    .header-search .input { max-width: none; flex: 1; }
+    .search-box { width: auto; flex: 1; }
     .page { flex-direction: column; padding: 10px; }
     aside { width: auto; }
     .form-row { flex-direction: column; }

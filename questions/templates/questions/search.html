@@ -1,0 +1,9 @@
+{% extends 'base.html' %}
+
+{% block title %}Поиск: {{ query }} — Qurilka{% endblock %}
+
+{% block content %}
+<h2>Результаты поиска{% if query %}: «{{ query }}»{% endif %} <a href="{% url 'index' %}">Новые вопросы</a></h2>
+
+{% include 'includes/question_list.html' %}
+{% endblock %}

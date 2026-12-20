@@ -1,5 +1,7 @@
 from django.contrib.auth.models import User
-from django.db import models
+from django.contrib.postgres.indexes import GinIndex
+from django.contrib.postgres.search import SearchVector, SearchVectorField
+from django.db import connection, models
 from django.db.models.signals import post_delete, post_save
 from django.dispatch import receiver
 from django.urls import reverse
@@ -36,6 +38,7 @@ class Question(BaseModel):
     tags = models.ManyToManyField(Tag, related_name='questions', blank=True, verbose_name='Теги')
     rating = models.IntegerField(default=0, db_index=True, verbose_name='Рейтинг')
     answers_count = models.PositiveIntegerField(default=0, verbose_name='Количество ответов')
+    search_vector = SearchVectorField(null=True, editable=False)
 
     objects = QuestionManager()
 
@@ -43,6 +46,9 @@ class Question(BaseModel):
         verbose_name = 'Вопрос'
         verbose_name_plural = 'Вопросы'
         ordering = ['-created_at']
+        indexes = [
+            GinIndex(fields=['search_vector'], name='question_search_gin_idx'),
+        ]
 
     def __str__(self):
         return self.title
@@ -146,6 +152,17 @@ class AnswerLike(BaseModel):
 
     def __str__(self):
         return f'{self.user.username} -> ответ #{self.answer_id}: {self.value}'
+
+
+@receiver(post_save, sender=Question)
+def update_question_search_vector(sender, instance, **kwargs):
+    if connection.vendor == 'postgresql':
+        Question.objects.filter(pk=instance.pk).update(
+            search_vector=(
+                SearchVector('title', weight='A', config='russian')
+                + SearchVector('text', weight='B', config='russian')
+            )
+        )
 
 
 @receiver([post_save, post_delete], sender=Answer)
